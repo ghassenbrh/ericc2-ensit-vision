@@ -3,3 +3,4 @@ __pycache__/
 *.pth
 *.npz
 .DS_Store
+hand_landmarker.task
