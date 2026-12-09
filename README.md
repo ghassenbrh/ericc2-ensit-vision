@@ -2,16 +2,17 @@
 
 # ERICC 2 — ENSIT Vision Edition
 
-### 5-DOF Articulated Robotic Arm | SOLIDWORKS CAD & ROS 2 / Gazebo Digital Twin
+### 5-DOF Articulated Robotic Arm | SOLIDWORKS CAD, ROS 2 / Gazebo Digital Twin & MediaPipe Hand Teleoperation
 
 ![SOLIDWORKS](https://img.shields.io/badge/CAD-SOLIDWORKS-red?style=for-the-badge)
 ![ROS 2 Jazzy](https://img.shields.io/badge/ROS_2-Jazzy_Jalisco-22314E?style=for-the-badge&logo=ros&logoColor=white)
 ![Gazebo Harmonic](https://img.shields.io/badge/Gazebo-Harmonic_(ogre2)-F58220?style=for-the-badge&logo=gazebo&logoColor=white)
+![MediaPipe](https://img.shields.io/badge/Teleop-OpenCV_%2B_MediaPipe-0097A7?style=for-the-badge&logo=opencv&logoColor=white)
 ![DOF](https://img.shields.io/badge/Kinematics-5--DOF%20(RRR--RR)-blue?style=for-the-badge)
 ![Units](https://img.shields.io/badge/Units-MMGS%20%2F%20SI-informational?style=for-the-badge)
 ![Interference](https://img.shields.io/badge/Interference-Zero%20Overlaps-brightgreen?style=for-the-badge)
 
-*A complete CAD-to-Simulation Digital Twin of the classic **5-DOF ERICC 2** robotic manipulator, styled after **ENSIT** robotics lab hardware, retrofitted with a 2-axis articulated optical camera wrist (`J4` pitch + `J5` roll), and simulated in **ROS 2 Jazzy** and **Gazebo Harmonic**.*
+*A complete CAD-to-Simulation Digital Twin of the classic **5-DOF ERICC 2** robotic manipulator, styled after **ENSIT** robotics lab hardware, retrofitted with a 2-axis articulated optical camera wrist (`J4` pitch + `J5` roll), simulated in **ROS 2 Jazzy** and **Gazebo Harmonic**, and controlled touchlessly via **OpenCV + MediaPipe** hand gestures.*
 
 <br>
 
@@ -23,7 +24,7 @@
 
 ## Overview
 
-This repository contains the native **SOLIDWORKS** part models, articulated 5-DOF assembly, ISO A3 **Dessin d'ensemble**, and full **ROS 2 Jazzy / Gazebo Harmonic** physics simulation package for the **ERICC 2 (ENSIT Vision Edition)**. Built to nominal ERICC 2 link lengths and joint envelopes, the original mechanical gripper is replaced by a compact, balanced vision wrist carrying a simulated $640 \times 480$ RGB camera module.
+This repository contains the native **SOLIDWORKS** part models, articulated 5-DOF assembly, ISO A3 **Dessin d'ensemble**, **ROS 2 Jazzy / Gazebo Harmonic** physics simulation package, and **Phase 3 OpenCV/MediaPipe touchless hand-gesture teleoperation** pipeline for the **ERICC 2 (ENSIT Vision Edition)**. Built to nominal ERICC 2 link lengths and joint envelopes, the original mechanical gripper is replaced by a compact, balanced vision wrist carrying a simulated $640 \times 480$ RGB camera module.
 
 | Parameter | Specification |
 | :--- | :--- |
@@ -34,7 +35,8 @@ This repository contains the native **SOLIDWORKS** part models, articulated 5-DO
 | **Max Nominal Reach** | $752.50\text{ mm}$ from $O_2$ ($a_2 + a_3 + d_{\text{tool}}$) |
 | **CAD Model Mass** | $147.75\text{ kg}$ (solid-body structural estimate) |
 | **Assembly Validation** | Verified zero interferences (*Aucune interférence*) |
-| **Simulation & Control** | ROS 2 Jazzy Jalisco, Gazebo Harmonic (`ogre2` PBR), `ros2_control`, `ros_gz_bridge` |
+| **Simulation & Control** | ROS 2 Jazzy Jalisco, Gazebo Harmonic (`ogre2` PBR), `ros2_control`, `ros_gz_bridge`, OpenCV, MediaPipe |
+| **AI Perception Repo** | [ghassenbrh/ericc2-ensit-vision-ai](https://github.com/ghassenbrh/ericc2-ensit-vision-ai) (PyTorch CNN Color Classification) |
 
 ---
 
@@ -143,6 +145,44 @@ ros2 topic pub --once /arm_controller/joint_trajectory trajectory_msgs/msg/Joint
 
 ---
 
+## Phase 3: Touchless 5-DOF Hand-Gesture Teleoperation (OpenCV + MediaPipe)
+
+Real-time human-robot teleoperation mapping **21 MediaPipe hand landmarks** from a Windows webcam client (`teleop_client/ericc2_hand_controller.py`) directly onto all 5 degrees of freedom of the Gazebo Harmonic Digital Twin via a low-latency UDP bridge (`scripts/hand_teleop_node.py`):
+
+| Joint / Action | Hand Gesture Input | Control Behavior |
+| :--- | :--- | :--- |
+| **J1 (Base Yaw)** | Palm horizontal position (`X`) | Sweeps base rotation left/right across the workbench |
+| **J2 (Shoulder Pitch)** | Palm vertical position (`Y`) | Raises/lowers upper arm elevation |
+| **J3 (Elbow Pitch)** | Apparent hand scale (`Z` depth) | Extends/retracts forearm reach |
+| **J4 (Wrist Pitch)** | Finger-to-wrist pitch ratio | Tilts the 5th-axis optical camera toward workbench targets |
+| **J5 (Camera Roll)** | Palm roll angle (`atan2`) | Rotates the onboard RGB camera view continuously |
+| **Grasp / Pose Lock** | Thumb–Index Pinch (`< 0.05`) | Triggers grasp state; removing hand activates fail-safe pose hold |
+
+### Live Teleoperation Showcase
+
+| State 1: Initial 5-DOF Hand Tracking | State 2: Multi-Axis Kinematic Alignment |
+| :---: | :---: |
+| ![Hand Teleop Tracking](images/hand_teleop_tracking.png) | ![Hand Teleop Scan](images/hand_teleop_scan.png) |
+
+### Running Hand-Gesture Teleoperation
+
+1. **In Ubuntu 24.04 (WSL 2) — Launch Gazebo & the UDP Teleop Receiver:**
+   ```bash
+   ros2 launch ericc2_description gazebo.launch.py
+
+   # In a second WSL terminal:
+   ros2 run ericc2_description hand_teleop_node.py
+   ```
+
+2. **In Windows PowerShell — Start the Webcam MediaPipe Controller:**
+   ```powershell
+   pip install opencv-python mediapipe
+   python teleop_client/ericc2_hand_controller.py
+   ```
+   *(Update `UDP_IP` at the top of `teleop_client/ericc2_hand_controller.py` to match your WSL `hostname -I` address. Press `R` to reset to home pose or `Q` to quit.)*
+
+---
+
 ## Repository Structure
 
 ```text
@@ -164,9 +204,18 @@ ericc2-ensit-vision/
 │   ├── ericc2_hero.png
 │   ├── ericc2_side_profile.png
 │   ├── camera_wrist_closeup.png
-│   └── ericc2_ensit_vision.JPG
+│   ├── ericc2_ensit_vision.JPG
+│   ├── gazebo_initial.png
+│   ├── gazebo_showcase.png
+│   ├── gazebo_green_cube_vision.png
+│   ├── hand_teleop_tracking.png
+│   └── hand_teleop_scan.png
 ├── launch/                         # ROS 2 Python launch files (gazebo.launch.py)
 ├── meshes/                         # Binary STL visual & collision meshes
+├── scripts/
+│   └── hand_teleop_node.py         # ROS 2 UDP receiver & JointTrajectory publisher
+├── teleop_client/
+│   └── ericc2_hand_controller.py   # Windows OpenCV + MediaPipe 21-landmark client
 ├── urdf/                           # Modular URDF/Xacro description & Gazebo plugins
 ├── worlds/                         # Gazebo Harmonic SDF studio environment
 ├── CMakeLists.txt
@@ -184,6 +233,7 @@ ericc2-ensit-vision/
 - [x] **Evaluate** $\rightarrow$ **Interference Detection** confirmed **Aucune interférence** (zero interferences).
 - [x] ISO A3 technical drawing exported with connected section view (`COUPE A-A`), BOM, and ENSIT title block.
 - [x] Full 6-component SOLIDWORKS inertia tensors, `ros2_control` trajectory execution, and `/camera/image_raw` bridge verified in ROS 2 Jazzy & Gazebo Harmonic.
+- [x] Phase 3 touchless 5-DOF OpenCV + MediaPipe hand-gesture teleoperation validated over UDP with fail-safe pose holding.
 
 ---
 
@@ -192,3 +242,4 @@ ericc2-ensit-vision/
 **Ghassen Ben Rhouma**  
 Master Professionnel Industrie 4.0 — **ENSIT** (Tunis, Tunisia)  
 GitHub: [@ghassenbrh](https://github.com/ghassenbrh)
+````[cite: 13]
